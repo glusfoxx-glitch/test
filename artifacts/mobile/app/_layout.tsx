@@ -22,7 +22,15 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back" }}>
+    <Stack
+      screenOptions={{
+        headerBackTitle: "Retour",
+        headerStyle: { backgroundColor: "#0d0d0f" },
+        headerTintColor: "#f5f5f5",
+        headerTitleStyle: { fontFamily: "Inter_700Bold" },
+        contentStyle: { backgroundColor: "#0d0d0f" },
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
   );

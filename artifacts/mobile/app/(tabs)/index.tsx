@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "expo-router";
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -11,35 +13,17 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import {
+  fetchGrandsPrix,
+  formatDateShort,
+  type GPSummary,
+} from "@/lib/f1";
 
-type GrandPrix = {
-  id: string;
-  name: string;
-  circuit: string;
-  country: string;
-  image?: string;
-};
-
-const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
-  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
-  : "";
-
-async function fetchGrandsPrix(): Promise<GrandPrix[]> {
-  const res = await fetch(`${API_BASE}/api/f1/gps`);
-  if (!res.ok) throw new Error("Failed to load Grands Prix");
-  const data = (await res.json()) as GrandPrix[];
-  return data.map((gp) =>
-    gp.image && gp.image.startsWith("/")
-      ? { ...gp, image: `${API_BASE}${gp.image}` }
-      : gp,
-  );
-}
-
-export default function TabOneScreen() {
+export default function GrandsPrixScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { data, isLoading, error, refetch, isRefetching } = useQuery({
-    queryKey: ["f1", "grandsPrix"],
+    queryKey: ["f1", "gps"],
     queryFn: fetchGrandsPrix,
   });
 
@@ -61,11 +45,14 @@ export default function TabOneScreen() {
     );
   }
 
+  const completed = data?.filter((g) => g.status === "completed").length ?? 0;
+  const upcoming = (data?.length ?? 0) - completed;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={data ?? []}
-        keyExtractor={(item) => String(item.id)}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={{
           paddingTop: 16,
           paddingBottom: insets.bottom + 100,
@@ -82,76 +69,93 @@ export default function TabOneScreen() {
         ListHeaderComponent={
           <View style={{ marginBottom: 12 }}>
             <Text style={[styles.eyebrow, { color: colors.primary }]}>
-              FORMULA 1
+              FORMULA 1 · 2026
             </Text>
             <Text style={[styles.title, { color: colors.foreground }]}>
               Grands Prix
             </Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              {data?.length ?? 0} courses cette saison
+              {completed} terminés · {upcoming} à venir
             </Text>
           </View>
         }
-        renderItem={({ item, index }) => (
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View style={[styles.accent, { backgroundColor: colors.primary }]} />
-            <View style={[styles.imageWrap, { backgroundColor: "#fff" }]}>
-              {item.image ? (
-                <Image
-                  source={{ uri: item.image }}
-                  style={styles.cardImage}
-                  resizeMode="cover"
-                />
-              ) : null}
-              <View
-                style={[
-                  styles.roundBadge,
-                  {
-                    backgroundColor: "rgba(13,13,15,0.85)",
-                    borderColor: "rgba(255,255,255,0.15)",
-                  },
-                ]}
-              >
-                <Text style={[styles.roundLabel, { color: "#a1a1aa" }]}>
-                  ROUND
-                </Text>
-                <Text style={[styles.roundNumber, { color: "#fff" }]}>
-                  {String(index + 1).padStart(2, "0")}
-                </Text>
-              </View>
+        renderItem={({ item }) => <GPCard item={item} />}
+      />
+    </View>
+  );
+}
+
+function GPCard({ item }: { item: GPSummary }) {
+  const colors = useColors();
+  const isUpcoming = item.status === "upcoming";
+
+  return (
+    <Link href={`/gp/${item.id}`} asChild>
+      <Pressable
+        style={({ pressed }) => [
+          styles.card,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        <View style={[styles.accent, { backgroundColor: colors.primary }]} />
+        <View style={[styles.imageWrap, { backgroundColor: "#fff" }]}>
+          <Image
+            source={{ uri: item.image }}
+            style={styles.cardImage}
+            resizeMode="cover"
+          />
+          <View style={styles.imageOverlay}>
+            <View style={styles.roundBadge}>
+              <Text style={styles.roundLabel}>ROUND</Text>
+              <Text style={styles.roundNumber}>
+                {String(item.round).padStart(2, "0")}
+              </Text>
             </View>
-            <View style={styles.cardBody}>
-              <Text
-                style={[styles.cardCountry, { color: colors.primary }]}
-                numberOfLines={1}
-              >
-                {item.country.toUpperCase()}
-              </Text>
-              <Text
-                style={[styles.cardTitle, { color: colors.cardForeground }]}
-                numberOfLines={2}
-              >
-                {item.name}
-              </Text>
-              <Text
-                style={[styles.cardMeta, { color: colors.mutedForeground }]}
-                numberOfLines={1}
-              >
-                {item.circuit}
+            <View
+              style={[
+                styles.statusPill,
+                isUpcoming
+                  ? { backgroundColor: "rgba(225,6,0,0.9)" }
+                  : { backgroundColor: "rgba(22,163,74,0.9)" },
+              ]}
+            >
+              <Text style={styles.statusText}>
+                {isUpcoming ? "À VENIR" : "TERMINÉ"}
               </Text>
             </View>
           </View>
-        )}
-      />
-    </View>
+        </View>
+        <View style={styles.cardBody}>
+          <View style={styles.cardRow}>
+            <Text
+              style={[styles.cardCountry, { color: colors.primary }]}
+              numberOfLines={1}
+            >
+              {item.country.toUpperCase()}
+            </Text>
+            <Text style={[styles.cardDate, { color: colors.mutedForeground }]}>
+              {formatDateShort(item.date)}
+            </Text>
+          </View>
+          <Text
+            style={[styles.cardTitle, { color: colors.cardForeground }]}
+            numberOfLines={2}
+          >
+            {item.name}
+          </Text>
+          <Text
+            style={[styles.cardMeta, { color: colors.mutedForeground }]}
+            numberOfLines={1}
+          >
+            {item.circuit}
+          </Text>
+        </View>
+      </Pressable>
+    </Link>
   );
 }
 
@@ -165,7 +169,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     marginBottom: 4,
   },
-  title: { fontSize: 32, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  title: { fontSize: 32, fontFamily: "Inter_700Bold" },
   subtitle: { fontSize: 14, marginTop: 4, fontFamily: "Inter_400Regular" },
   card: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -186,18 +190,23 @@ const styles = StyleSheet.create({
     height: 180,
     position: "relative",
   },
-  cardImage: {
-    width: "100%",
-    height: "100%",
-  },
-  roundBadge: {
+  cardImage: { width: "100%", height: "100%" },
+  imageOverlay: {
     position: "absolute",
     top: 12,
+    left: 12,
     right: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  roundBadge: {
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
+    backgroundColor: "rgba(13,13,15,0.85)",
     borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     minWidth: 56,
   },
@@ -205,21 +214,40 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 1.2,
     fontFamily: "Inter_700Bold",
+    color: "#a1a1aa",
   },
   roundNumber: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
     lineHeight: 22,
+    color: "#fff",
   },
-  cardBody: {
-    padding: 16,
-    gap: 4,
+  statusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  cardTitle: { fontSize: 18, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  statusText: {
+    fontSize: 10,
+    letterSpacing: 1,
+    fontFamily: "Inter_700Bold",
+    color: "#fff",
+  },
+  cardBody: { padding: 16, gap: 6 },
+  cardRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  cardTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   cardMeta: { fontSize: 13, fontFamily: "Inter_400Regular" },
   cardCountry: {
     fontSize: 11,
     letterSpacing: 1.5,
     fontFamily: "Inter_700Bold",
+  },
+  cardDate: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
   },
 });
