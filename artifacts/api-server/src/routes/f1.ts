@@ -152,13 +152,26 @@ const gps = [
   }
 ];
 
+function toPngThumb(url: string, width = 640): string {
+  const m = url.match(
+    /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f])\/([0-9a-f]{2})\/(.+\.svg)$/i,
+  );
+  if (!m) return url;
+  const [, a, ab, file] = m;
+  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${a}/${ab}/${file}/${width}px-${file}.png`;
+}
+
+function withImage<T extends { image?: string }>(item: T): T {
+  return item.image ? { ...item, image: toPngThumb(item.image) } : item;
+}
+
 router.get("/gps", (_req, res) => {
-  res.json(gps);
+  res.json(gps.map(withImage));
 });
 
 router.get("/gps/:id", (req, res) => {
-  const gp = gps.find(g => g.id === req.params.id);
-  res.json(gp || null);
+  const gp = gps.find((g) => g.id === req.params.id);
+  res.json(gp ? withImage(gp) : null);
 });
 
 export default router;
