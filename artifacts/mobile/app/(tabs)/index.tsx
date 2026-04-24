@@ -27,7 +27,12 @@ const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
 async function fetchGrandsPrix(): Promise<GrandPrix[]> {
   const res = await fetch(`${API_BASE}/api/f1/gps`);
   if (!res.ok) throw new Error("Failed to load Grands Prix");
-  return res.json();
+  const data = (await res.json()) as GrandPrix[];
+  return data.map((gp) =>
+    gp.image && gp.image.startsWith("/")
+      ? { ...gp, image: `${API_BASE}${gp.image}` }
+      : gp,
+  );
 }
 
 export default function TabOneScreen() {
@@ -75,42 +80,72 @@ export default function TabOneScreen() {
           />
         }
         ListHeaderComponent={
-          <View style={{ marginBottom: 8 }}>
+          <View style={{ marginBottom: 12 }}>
+            <Text style={[styles.eyebrow, { color: colors.primary }]}>
+              FORMULA 1
+            </Text>
             <Text style={[styles.title, { color: colors.foreground }]}>
               Grands Prix
             </Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-              Saison Formule 1
+              {data?.length ?? 0} courses cette saison
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View
             style={[
               styles.card,
               {
                 backgroundColor: colors.card,
                 borderColor: colors.border,
-                borderRadius: 12,
               },
             ]}
           >
-            {item.image ? (
-              <Image
-                source={{ uri: item.image }}
-                style={[styles.cardImage, { backgroundColor: colors.muted }]}
-                resizeMode="contain"
-              />
-            ) : null}
+            <View style={[styles.accent, { backgroundColor: colors.primary }]} />
+            <View style={[styles.imageWrap, { backgroundColor: "#fff" }]}>
+              {item.image ? (
+                <Image
+                  source={{ uri: item.image }}
+                  style={styles.cardImage}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <View
+                style={[
+                  styles.roundBadge,
+                  {
+                    backgroundColor: "rgba(13,13,15,0.85)",
+                    borderColor: "rgba(255,255,255,0.15)",
+                  },
+                ]}
+              >
+                <Text style={[styles.roundLabel, { color: "#a1a1aa" }]}>
+                  ROUND
+                </Text>
+                <Text style={[styles.roundNumber, { color: "#fff" }]}>
+                  {String(index + 1).padStart(2, "0")}
+                </Text>
+              </View>
+            </View>
             <View style={styles.cardBody}>
-              <Text style={[styles.cardTitle, { color: colors.cardForeground }]}>
+              <Text
+                style={[styles.cardCountry, { color: colors.primary }]}
+                numberOfLines={1}
+              >
+                {item.country.toUpperCase()}
+              </Text>
+              <Text
+                style={[styles.cardTitle, { color: colors.cardForeground }]}
+                numberOfLines={2}
+              >
                 {item.name}
               </Text>
-              <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>
+              <Text
+                style={[styles.cardMeta, { color: colors.mutedForeground }]}
+                numberOfLines={1}
+              >
                 {item.circuit}
-              </Text>
-              <Text style={[styles.cardCountry, { color: colors.primary }]}>
-                {item.country}
               </Text>
             </View>
           </View>
@@ -124,21 +159,67 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { fontSize: 14, paddingHorizontal: 24, textAlign: "center" },
-  title: { fontSize: 28, fontWeight: "700", fontFamily: "Inter_700Bold" },
-  subtitle: { fontSize: 14, marginTop: 2, fontFamily: "Inter_400Regular" },
+  eyebrow: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 2,
+    marginBottom: 4,
+  },
+  title: { fontSize: 32, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  subtitle: { fontSize: 14, marginTop: 4, fontFamily: "Inter_400Regular" },
   card: {
     borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
     overflow: "hidden",
+    position: "relative",
+  },
+  accent: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 4,
+    zIndex: 2,
+  },
+  imageWrap: {
+    width: "100%",
+    height: 180,
+    position: "relative",
   },
   cardImage: {
     width: "100%",
-    height: 180,
+    height: "100%",
+  },
+  roundBadge: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    minWidth: 56,
+  },
+  roundLabel: {
+    fontSize: 9,
+    letterSpacing: 1.2,
+    fontFamily: "Inter_700Bold",
+  },
+  roundNumber: {
+    fontSize: 18,
+    fontFamily: "Inter_700Bold",
+    lineHeight: 22,
   },
   cardBody: {
     padding: 16,
     gap: 4,
   },
-  cardTitle: { fontSize: 17, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
-  cardMeta: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  cardCountry: { fontSize: 13, fontWeight: "500", fontFamily: "Inter_500Medium" },
+  cardTitle: { fontSize: 18, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  cardMeta: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  cardCountry: {
+    fontSize: 11,
+    letterSpacing: 1.5,
+    fontFamily: "Inter_700Bold",
+  },
 });
