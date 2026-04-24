@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -16,6 +17,7 @@ type GrandPrix = {
   name: string;
   circuit: string;
   country: string;
+  image?: string;
 };
 
 const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
@@ -93,15 +95,24 @@ export default function TabOneScreen() {
               },
             ]}
           >
-            <Text style={[styles.cardTitle, { color: colors.cardForeground }]}>
-              {item.name}
-            </Text>
-            <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>
-              {item.circuit}
-            </Text>
-            <Text style={[styles.cardCountry, { color: colors.primary }]}>
-              {item.country}
-            </Text>
+            {item.image ? (
+              <Image
+                source={{ uri: item.image }}
+                style={[styles.cardImage, { backgroundColor: colors.muted }]}
+                resizeMode="contain"
+              />
+            ) : null}
+            <View style={styles.cardBody}>
+              <Text style={[styles.cardTitle, { color: colors.cardForeground }]}>
+                {item.name}
+              </Text>
+              <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>
+                {item.circuit}
+              </Text>
+              <Text style={[styles.cardCountry, { color: colors.primary }]}>
+                {item.country}
+              </Text>
+            </View>
           </View>
         )}
       />
@@ -116,8 +127,15 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: "700", fontFamily: "Inter_700Bold" },
   subtitle: { fontSize: 14, marginTop: 2, fontFamily: "Inter_400Regular" },
   card: {
-    padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  cardImage: {
+    width: "100%",
+    height: 180,
+  },
+  cardBody: {
+    padding: 16,
     gap: 4,
   },
   cardTitle: { fontSize: 17, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
