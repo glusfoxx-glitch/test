@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 
 type GrandPrix = {
-  id: number;
+  id: string;
   name: string;
   circuit: string;
   country: string;
@@ -23,7 +23,7 @@ const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
   : "";
 
 async function fetchGrandsPrix(): Promise<GrandPrix[]> {
-  const res = await fetch(`${API_BASE}/api/f1`);
+  const res = await fetch(`${API_BASE}/api/f1/gps`);
   if (!res.ok) throw new Error("Failed to load Grands Prix");
   return res.json();
 }
