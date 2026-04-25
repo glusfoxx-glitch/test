@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Mobile App",
-    "slug": "mobile",
+    "name": "F1 info",
+    "slug": "f1info",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "f1info",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
@@ -14,9 +14,12 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.f1info.app"
     },
-    "android": {},
+    "android": {
+      "package": "com.f1info.app"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
