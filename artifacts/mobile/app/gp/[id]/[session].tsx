@@ -11,6 +11,7 @@ import {
 import { useColors } from "@/hooks/useColors";
 import {
   fetchSession,
+  formatSessionTime,
   teamColor,
   type SessionResult,
   type SessionType,
@@ -26,6 +27,8 @@ export default function SessionScreen() {
     queryKey: ["f1", "session", id, session],
     queryFn: () => fetchSession(id!, session!),
     enabled: !!id && !!session,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 
   if (isLoading) {
@@ -47,6 +50,8 @@ export default function SessionScreen() {
   }
 
   const isUpcoming = data.status === "upcoming";
+  const noResultsAvailable = !isUpcoming && !data.resultsAvailable;
+  const showResults = !isUpcoming && data.resultsAvailable;
 
   return (
     <ScrollView
@@ -62,6 +67,11 @@ export default function SessionScreen() {
         <Text style={[styles.title, { color: colors.foreground }]}>
           {data.label}
         </Text>
+        {data.date ? (
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+            {formatSessionTime(data.date, data.time)}
+          </Text>
+        ) : null}
       </View>
 
       {isUpcoming ? (
@@ -78,6 +88,40 @@ export default function SessionScreen() {
             style={[styles.emptySub, { color: colors.mutedForeground }]}
           >
             Les résultats apparaîtront ici une fois la session terminée.
+          </Text>
+        </View>
+      ) : noResultsAvailable ? (
+        <View
+          style={[
+            styles.emptyCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+            Pas de classement public
+          </Text>
+          <Text
+            style={[styles.emptySub, { color: colors.mutedForeground }]}
+          >
+            Les essais libres et le Sprint Shootout n'ont pas de classement
+            officiel publié via notre source de données.
+          </Text>
+        </View>
+      ) : showResults && data.results.length === 0 ? (
+        <View
+          style={[
+            styles.emptyCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+            Résultats en cours de publication
+          </Text>
+          <Text
+            style={[styles.emptySub, { color: colors.mutedForeground }]}
+          >
+            La session vient de se terminer. Le classement sera disponible
+            sous peu.
           </Text>
         </View>
       ) : (
@@ -189,6 +233,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontFamily: "Inter_700Bold",
+  },
+  subtitle: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    marginTop: 4,
   },
   list: {
     paddingHorizontal: 16,

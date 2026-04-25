@@ -15,6 +15,7 @@ import { useColors } from "@/hooks/useColors";
 import {
   fetchGrandPrix,
   formatDateLong,
+  formatSessionTime,
   type GPSession,
 } from "@/lib/f1";
 
@@ -25,6 +26,8 @@ export default function GPDetailScreen() {
     queryKey: ["f1", "gp", id],
     queryFn: () => fetchGrandPrix(id!),
     enabled: !!id,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 
   if (isLoading) {
@@ -122,6 +125,21 @@ export default function GPDetailScreen() {
 function SessionRow({ gpId, session }: { gpId: string; session: GPSession }) {
   const colors = useColors();
   const isCompleted = session.status === "completed";
+  const hasResults = isCompleted && session.resultsAvailable;
+  const completedNoResults = isCompleted && !session.resultsAvailable;
+
+  let statusText: string;
+  let statusColor: string;
+  if (hasResults) {
+    statusText = "Résultats disponibles";
+    statusColor = "#16A34A";
+  } else if (completedNoResults) {
+    statusText = "Session terminée";
+    statusColor = colors.mutedForeground;
+  } else {
+    statusText = formatSessionTime(session.date, session.time) || "À venir";
+    statusColor = colors.mutedForeground;
+  }
 
   return (
     <Pressable
@@ -140,7 +158,7 @@ function SessionRow({ gpId, session }: { gpId: string; session: GPSession }) {
             style={[
               styles.sessionIcon,
               {
-                backgroundColor: isCompleted
+                backgroundColor: hasResults
                   ? colors.primary
                   : colors.secondary,
               },
@@ -149,22 +167,15 @@ function SessionRow({ gpId, session }: { gpId: string; session: GPSession }) {
             <Feather
               name={iconForSession(session.type)}
               size={16}
-              color={isCompleted ? "#fff" : colors.mutedForeground}
+              color={hasResults ? "#fff" : colors.mutedForeground}
             />
           </View>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={[styles.sessionLabel, { color: colors.foreground }]}>
               {session.label}
             </Text>
-            <Text
-              style={[
-                styles.sessionStatus,
-                {
-                  color: isCompleted ? "#16A34A" : colors.mutedForeground,
-                },
-              ]}
-            >
-              {isCompleted ? "Résultats disponibles" : "À venir"}
+            <Text style={[styles.sessionStatus, { color: statusColor }]}>
+              {statusText}
             </Text>
           </View>
         </View>
@@ -181,6 +192,8 @@ function iconForSession(
       return "flag";
     case "sprint":
       return "zap";
+    case "sprint_quali":
+      return "target";
     case "qualifying":
       return "clock";
     default:

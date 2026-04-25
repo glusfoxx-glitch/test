@@ -25,6 +25,8 @@ export default function GrandsPrixScreen() {
   const { data, isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: ["f1", "gps"],
     queryFn: fetchGrandsPrix,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
   });
 
   if (isLoading) {
