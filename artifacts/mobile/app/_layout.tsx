@@ -14,6 +14,11 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { PodiumGate } from "@/components/PodiumGate";
+import {
+  getNotificationsEnabled,
+  rescheduleAll,
+} from "@/lib/notifications";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -50,6 +55,18 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError]);
 
+  useEffect(() => {
+    (async () => {
+      try {
+        if (await getNotificationsEnabled()) {
+          await rescheduleAll();
+        }
+      } catch {
+        // ignore — notifications are best-effort and unavailable on web
+      }
+    })();
+  }, []);
+
   if (!fontsLoaded && !fontError) return null;
 
   return (
@@ -59,6 +76,7 @@ export default function RootLayout() {
           <GestureHandlerRootView>
             <KeyboardProvider>
               <RootLayoutNav />
+              <PodiumGate />
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

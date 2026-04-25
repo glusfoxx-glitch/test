@@ -2,6 +2,8 @@ import { Router } from "express";
 
 import {
   countryCode,
+  fetchConstructorStandings,
+  fetchDriverStandings,
   fetchQualifyingResults,
   fetchRace,
   fetchRaceResults,
@@ -11,6 +13,7 @@ import {
   type JolpicaResultRow,
   type SessionSlot,
 } from "../lib/jolpica.js";
+import { driverPhoto } from "../lib/openf1.js";
 
 const router = Router();
 
@@ -252,6 +255,293 @@ router.get("/gps/:id/sessions/:type", async (req, res, next) => {
   }
 });
 
-// Re-export so it's tree-shaken alongside helper used in tests if any
+// --- Standings ---
+
+router.get("/standings/drivers", async (_req, res, next) => {
+  try {
+    const { season, round, rows } = await fetchDriverStandings();
+    const enriched = await Promise.all(
+      rows.map(async (r) => {
+        const photo = await driverPhoto(
+          r.Driver.code,
+          r.Driver.permanentNumber,
+        );
+        return {
+          position: parseInt(r.position, 10),
+          driverId: r.Driver.driverId,
+          driver: `${r.Driver.givenName} ${r.Driver.familyName}`,
+          driverCode:
+            r.Driver.code ?? r.Driver.familyName.slice(0, 3).toUpperCase(),
+          driverNumber: r.Driver.permanentNumber
+            ? parseInt(r.Driver.permanentNumber, 10)
+            : null,
+          team: r.Constructors[0]?.name ?? "—",
+          points: parseFloat(r.points),
+          wins: parseInt(r.wins, 10),
+          photo,
+        };
+      }),
+    );
+    res.json({ season, round: parseInt(round, 10), standings: enriched });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/standings/constructors", async (_req, res, next) => {
+  try {
+    const { season, round, rows } = await fetchConstructorStandings();
+    res.json({
+      season,
+      round: parseInt(round, 10),
+      standings: rows.map((r) => ({
+        position: parseInt(r.position, 10),
+        constructorId: r.Constructor.constructorId,
+        team: r.Constructor.name,
+        points: parseFloat(r.points),
+        wins: parseInt(r.wins, 10),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Stats ---
+
+router.get("/stats", async (_req, res, next) => {
+  try {
+    const [season, drivers, constructors] = await Promise.all([
+      fetchSeason(),
+      fetchDriverStandings(),
+      fetchConstructorStandings(),
+    ]);
+
+    const now = new Date();
+    const completedRaces = season.filter((r) =>
+      isPast(slotIso({ date: r.date, time: r.time })),
+    );
+    const upcomingRaces = season.filter(
+      (r) => !isPast(slotIso({ date: r.date, time: r.time })),
+    );
+    const next = upcomingRaces[0];
+
+    const dRows = drivers.rows;
+    const cRows = constructors.rows;
+
+    const dLeader = dRows[0];
+    const dSecond = dRows[1];
+    const cLeader = cRows[0];
+    const cSecond = cRows[1];
+
+    const winnersSet = new Set<string>();
+    const winsByDriver = new Map<string, number>();
+    const winsByTeam = new Map<string, number>();
+    for (const r of dRows) {
+      const w = parseInt(r.wins, 10);
+      if (w > 0) {
+        const name = `${r.Driver.givenName} ${r.Driver.familyName}`;
+        winnersSet.add(name);
+        winsByDriver.set(name, w);
+      }
+    }
+    for (const r of cRows) {
+      const w = parseInt(r.wins, 10);
+      if (w > 0) winsByTeam.set(r.Constructor.name, w);
+    }
+
+    res.json({
+      season: drivers.season,
+      currentRound: drivers.round ? parseInt(drivers.round, 10) : 0,
+      totalRaces: season.length,
+      racesCompleted: completedRaces.length,
+      racesRemaining: upcomingRaces.length,
+      driversLeader: dLeader
+        ? {
+            name: `${dLeader.Driver.givenName} ${dLeader.Driver.familyName}`,
+            code: dLeader.Driver.code,
+            points: parseFloat(dLeader.points),
+            lead: dSecond
+              ? parseFloat(dLeader.points) - parseFloat(dSecond.points)
+              : 0,
+          }
+        : null,
+      constructorsLeader: cLeader
+        ? {
+            team: cLeader.Constructor.name,
+            points: parseFloat(cLeader.points),
+            lead: cSecond
+              ? parseFloat(cLeader.points) - parseFloat(cSecond.points)
+              : 0,
+          }
+        : null,
+      uniqueWinners: winnersSet.size,
+      totalDrivers: dRows.length,
+      totalTeams: cRows.length,
+      totalPointsAwarded: dRows.reduce(
+        (sum, r) => sum + parseFloat(r.points),
+        0,
+      ),
+      nextGP: next
+        ? {
+            id: next.Circuit.circuitId,
+            name: next.raceName,
+            country: next.Circuit.Location.country,
+            countryCode: countryCode(next.Circuit.Location.country),
+            date: next.date,
+            time: next.time,
+            daysUntil: Math.max(
+              0,
+              Math.ceil(
+                (new Date(`${next.date}T${next.time ?? "00:00:00Z"}`).getTime() -
+                  now.getTime()) /
+                  (24 * 60 * 60 * 1000),
+              ),
+            ),
+          }
+        : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Podium (last completed race or qualifying for celebration modal) ---
+
+router.get("/podium/latest", async (_req, res, next) => {
+  try {
+    const races = await fetchSeason();
+    const now = Date.now();
+
+    type Candidate = {
+      type: "race" | "qualifying";
+      race: JolpicaRace;
+      ts: number;
+    };
+    const candidates: Candidate[] = [];
+    for (const r of races) {
+      if (r.Qualifying) {
+        const ts = new Date(
+          slotIso(r.Qualifying) ?? r.date,
+        ).getTime();
+        if (ts <= now) candidates.push({ type: "qualifying", race: r, ts });
+      }
+      const raceTs = new Date(slotIso({ date: r.date, time: r.time }) ?? r.date).getTime();
+      if (raceTs <= now) candidates.push({ type: "race", race: r, ts: raceTs });
+    }
+
+    if (candidates.length === 0) {
+      res.json(null);
+      return;
+    }
+
+    candidates.sort((a, b) => b.ts - a.ts);
+    const latest = candidates[0];
+    const round = latest.race.round;
+
+    const rows =
+      latest.type === "race"
+        ? await fetchRaceResults(round)
+        : await fetchQualifyingResults(round);
+
+    const top3 = rows.slice(0, 3);
+    const podium = await Promise.all(
+      top3.map(async (r) => {
+        const photo = await driverPhoto(r.Driver.code, r.number);
+        let time: string;
+        let gap: string;
+        if (latest.type === "race") {
+          if (parseInt(r.position, 10) === 1 && r.Time) {
+            time = r.Time.time;
+            gap = "—";
+          } else if (r.Time) {
+            time = r.Time.time;
+            gap = r.Time.time;
+          } else {
+            time = r.status ?? "—";
+            gap = r.status ?? "—";
+          }
+        } else {
+          const best = r.Q3 || r.Q2 || r.Q1 || "—";
+          time = best;
+          if (parseInt(r.position, 10) === 1) {
+            gap = "—";
+          } else {
+            const leaderBest =
+              top3[0].Q3 || top3[0].Q2 || top3[0].Q1 || "";
+            const lt = parseLap(leaderBest);
+            const tt = parseLap(best);
+            gap = lt != null && tt != null ? `+${(tt - lt).toFixed(3)}` : "—";
+          }
+        }
+        return {
+          position: parseInt(r.position, 10),
+          driver: `${r.Driver.givenName} ${r.Driver.familyName}`,
+          driverCode:
+            r.Driver.code ?? r.Driver.familyName.slice(0, 3).toUpperCase(),
+          driverNumber: r.number ? parseInt(r.number, 10) : null,
+          team: r.Constructor.name,
+          time,
+          gap,
+          photo,
+        };
+      }),
+    );
+
+    res.json({
+      type: latest.type,
+      label: latest.type === "race" ? "Course" : "Qualifications",
+      gpId: latest.race.Circuit.circuitId,
+      gpName: latest.race.raceName,
+      country: latest.race.Circuit.Location.country,
+      countryCode: countryCode(latest.race.Circuit.Location.country),
+      date: latest.race.date,
+      key: `${latest.race.Circuit.circuitId}-${latest.type}`,
+      podium,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Upcoming sessions (used to schedule notifications) ---
+
+router.get("/upcoming-sessions", async (_req, res, next) => {
+  try {
+    const races = await fetchSeason();
+    const now = Date.now();
+    const out: Array<{
+      gpId: string;
+      gpName: string;
+      country: string;
+      type: SessionType;
+      label: string;
+      startIso: string;
+    }> = [];
+
+    for (const race of races) {
+      for (const s of sessionsForRace(race)) {
+        const iso = slotIso(s.slot);
+        if (!iso || !s.slot?.time) continue;
+        const ts = new Date(iso).getTime();
+        if (ts > now && ts < now + 14 * 24 * 60 * 60 * 1000) {
+          out.push({
+            gpId: race.Circuit.circuitId,
+            gpName: race.raceName,
+            country: race.Circuit.Location.country,
+            type: s.type,
+            label: SESSION_LABELS[s.type],
+            startIso: iso,
+          });
+        }
+      }
+    }
+
+    res.json(out);
+  } catch (err) {
+    next(err);
+  }
+});
+
 export { fetchRace };
 export default router;

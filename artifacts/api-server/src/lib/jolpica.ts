@@ -122,6 +122,77 @@ export async function fetchSprintResults(
   return json.MRData.RaceTable.Races[0]?.SprintResults ?? [];
 }
 
+export type DriverStandingRow = {
+  position: string;
+  positionText?: string;
+  points: string;
+  wins: string;
+  Driver: {
+    driverId: string;
+    code?: string;
+    permanentNumber?: string;
+    givenName: string;
+    familyName: string;
+  };
+  Constructors: { constructorId: string; name: string }[];
+};
+
+export type ConstructorStandingRow = {
+  position: string;
+  positionText?: string;
+  points: string;
+  wins: string;
+  Constructor: { constructorId: string; name: string };
+};
+
+export async function fetchDriverStandings(): Promise<{
+  season: string;
+  round: string;
+  rows: DriverStandingRow[];
+}> {
+  const json = await cachedFetch<{
+    MRData: {
+      StandingsTable: {
+        StandingsLists: {
+          season: string;
+          round: string;
+          DriverStandings: DriverStandingRow[];
+        }[];
+      };
+    };
+  }>(`${BASE}/current/driverStandings.json?limit=50`, FIVE_MIN);
+  const list = json.MRData.StandingsTable.StandingsLists[0];
+  return {
+    season: list?.season ?? "",
+    round: list?.round ?? "",
+    rows: list?.DriverStandings ?? [],
+  };
+}
+
+export async function fetchConstructorStandings(): Promise<{
+  season: string;
+  round: string;
+  rows: ConstructorStandingRow[];
+}> {
+  const json = await cachedFetch<{
+    MRData: {
+      StandingsTable: {
+        StandingsLists: {
+          season: string;
+          round: string;
+          ConstructorStandings: ConstructorStandingRow[];
+        }[];
+      };
+    };
+  }>(`${BASE}/current/constructorStandings.json?limit=20`, FIVE_MIN);
+  const list = json.MRData.StandingsTable.StandingsLists[0];
+  return {
+    season: list?.season ?? "",
+    round: list?.round ?? "",
+    rows: list?.ConstructorStandings ?? [],
+  };
+}
+
 const COUNTRY_CODES: Record<string, string> = {
   Australia: "au",
   China: "cn",

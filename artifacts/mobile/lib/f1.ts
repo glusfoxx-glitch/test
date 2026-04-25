@@ -75,6 +75,107 @@ export const fetchGrandPrix = (id: string) =>
 export const fetchSession = (id: string, type: SessionType) =>
   getJson<SessionDetail | null>(`/api/f1/gps/${id}/sessions/${type}`);
 
+export type DriverStanding = {
+  position: number;
+  driverId: string;
+  driver: string;
+  driverCode: string;
+  driverNumber: number | null;
+  team: string;
+  points: number;
+  wins: number;
+  photo?: string;
+};
+
+export type ConstructorStanding = {
+  position: number;
+  constructorId: string;
+  team: string;
+  points: number;
+  wins: number;
+};
+
+export type DriverStandings = {
+  season: string;
+  round: number;
+  standings: DriverStanding[];
+};
+
+export type ConstructorStandings = {
+  season: string;
+  round: number;
+  standings: ConstructorStanding[];
+};
+
+export type SeasonStats = {
+  season: string;
+  currentRound: number;
+  totalRaces: number;
+  racesCompleted: number;
+  racesRemaining: number;
+  driversLeader: { name: string; code?: string; points: number; lead: number } | null;
+  constructorsLeader: { team: string; points: number; lead: number } | null;
+  uniqueWinners: number;
+  totalDrivers: number;
+  totalTeams: number;
+  totalPointsAwarded: number;
+  nextGP: {
+    id: string;
+    name: string;
+    country: string;
+    countryCode: string;
+    date: string;
+    time?: string;
+    daysUntil: number;
+  } | null;
+};
+
+export type PodiumEntry = {
+  position: number;
+  driver: string;
+  driverCode: string;
+  driverNumber: number | null;
+  team: string;
+  time: string;
+  gap: string;
+  photo?: string;
+};
+
+export type PodiumLatest = {
+  type: "race" | "qualifying";
+  label: string;
+  gpId: string;
+  gpName: string;
+  country: string;
+  countryCode: string;
+  date: string;
+  key: string;
+  podium: PodiumEntry[];
+};
+
+export type UpcomingSession = {
+  gpId: string;
+  gpName: string;
+  country: string;
+  type: SessionType;
+  label: string;
+  startIso: string;
+};
+
+export const fetchDriverStandings = () =>
+  getJson<DriverStandings>("/api/f1/standings/drivers");
+
+export const fetchConstructorStandings = () =>
+  getJson<ConstructorStandings>("/api/f1/standings/constructors");
+
+export const fetchStats = () => getJson<SeasonStats>("/api/f1/stats");
+
+export const fetchLatestPodium = () =>
+  getJson<PodiumLatest | null>("/api/f1/podium/latest");
+
+export const fetchUpcomingSessions = () =>
+  getJson<UpcomingSession[]>("/api/f1/upcoming-sessions");
+
 const TEAM_COLORS: Record<string, string> = {
   "Red Bull": "#1E40AF",
   McLaren: "#F97316",
