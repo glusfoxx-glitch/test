@@ -1,4 +1,4 @@
-modules = ["nodejs-20"]
+modules = ["nodejs-24"]
 
 [[ports]]
 localPort = 5173
@@ -32,4 +32,3 @@ externalPort = 3002
 expertMode = true
 
 [workflows]
-runButton = "Project"
