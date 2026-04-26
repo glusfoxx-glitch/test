@@ -20,6 +20,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "trophy", selected: "trophy.fill" }} />
         <Label>Classements</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="news">
+        <Icon sf={{ default: "newspaper", selected: "newspaper.fill" }} />
+        <Label>Actus</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="stats">
         <Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} />
         <Label>Stats</Label>
@@ -91,6 +95,18 @@ function ClassicTabLayout() {
               <SymbolView name="trophy" tintColor={color} size={24} />
             ) : (
               <Feather name="award" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="news"
+        options={{
+          title: "Actus",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="newspaper" tintColor={color} size={24} />
+            ) : (
+              <Feather name="rss" size={22} color={color} />
             ),
         }}
       />

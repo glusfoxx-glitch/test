@@ -176,6 +176,42 @@ export const fetchLatestPodium = () =>
 export const fetchUpcomingSessions = () =>
   getJson<UpcomingSession[]>("/api/f1/upcoming-sessions");
 
+export type NewsItem = {
+  id: string;
+  sourceId: "f1" | "racingnews365" | "motorsport" | "jeremf1";
+  sourceName: string;
+  brandColor: string;
+  title: string;
+  description: string;
+  content?: string;
+  link: string;
+  image?: string;
+  publishedAt: string;
+};
+
+export type NewsResponse = {
+  items: NewsItem[];
+  lastRefreshAt: string;
+};
+
+export const fetchNews = () => getJson<NewsResponse>("/api/f1/news");
+export const fetchNewsItem = (id: string) =>
+  getJson<NewsItem>(`/api/f1/news/${id}`);
+
+export function formatRelativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const diffMs = Date.now() - then;
+  const diffMin = Math.round(diffMs / 60_000);
+  if (diffMin < 1) return "à l'instant";
+  if (diffMin < 60) return `il y a ${diffMin} min`;
+  const diffH = Math.round(diffMin / 60);
+  if (diffH < 24) return `il y a ${diffH} h`;
+  const diffD = Math.round(diffH / 24);
+  if (diffD < 7) return `il y a ${diffD} j`;
+  return formatDateLong(iso);
+}
+
 const TEAM_COLORS: Record<string, string> = {
   "Red Bull": "#1E40AF",
   McLaren: "#F97316",
