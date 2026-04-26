@@ -32,3 +32,6 @@ externalPort = 3002
 expertMode = true
 
 [workflows]
+
+[deployment]
+deploymentTarget = "cloudrun"
