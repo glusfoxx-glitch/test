@@ -1,6 +1,7 @@
 import { logger } from "../logger.js";
 import { fetchAndParse, type RawArticle } from "./parser.js";
 import {
+  isFluffTitle,
   matchesF1Keywords,
   NEWS_REFRESH_INTERVAL_MS,
   NEWS_START_DATE,
@@ -34,6 +35,9 @@ function shouldKeep(raw: RawArticle): boolean {
   if (raw.source.needsKeywordFilter) {
     if (!matchesF1Keywords(raw.title, raw.description, raw.content)) return false;
   }
+  // Drop low-value content (listicles, history, betting, off-topic series).
+  // Tested against the original (English) title before translation.
+  if (isFluffTitle(raw.title)) return false;
   return true;
 }
 

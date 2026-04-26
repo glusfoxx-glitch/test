@@ -1,4 +1,4 @@
-export type SourceId = "f1" | "racingnews365" | "motorsport" | "jeremf1";
+export type SourceId = "racingnews365" | "motorsport" | "jeremf1";
 
 export type NewsSource = {
   id: SourceId;
@@ -12,16 +12,6 @@ export type NewsSource = {
 };
 
 export const SOURCES: NewsSource[] = [
-  {
-    id: "f1",
-    name: "Formula 1",
-    feedUrl: "https://www.formula1.com/en/latest/all.xml",
-    feedType: "rss",
-    language: "en",
-    needsKeywordFilter: false,
-    brandColor: "#E10600",
-    homeUrl: "https://www.formula1.com/",
-  },
   {
     id: "racingnews365",
     name: "RacingNews365",
@@ -114,6 +104,41 @@ export function matchesF1Keywords(...texts: (string | undefined)[]): boolean {
     .join(" ")
     .toLowerCase();
   return F1_KEYWORDS.some((k) => blob.includes(k));
+}
+
+// Patterns of low-value content we don't want surfaced (lifestyle listicles,
+// nostalgia/history pieces, betting odds, quizzes). Matched against the
+// ORIGINAL English title BEFORE translation, so we save translation work too.
+const FLUFF_TITLE_PATTERNS: RegExp[] = [
+  // Listicles starting with a number: "5 things", "10 best F1 ..."
+  /^\s*\d+\s+(?:things|reasons|ways|moments|times|drivers|tracks|cars|races|of\s+the|key|biggest|best|coolest|greatest|famous|iconic|memorable|surprising|underrated|forgotten|unbelievable)/i,
+  // Generic listicle/ranking words
+  /\b(?:ranked|listicle|the\s+best\s+of|top\s+\d+)\b/i,
+  // History / nostalgia / obituary
+  /\b(?:throwback|flashback|on\s+this\s+day|this\s+day\s+in|cult\s+heroes?|in\s+memory\s+of|remembering|tribute\s+to|all[-\s]?time|history\s+of|legends\s+of|classic\s+moments?)\b/i,
+  // Counterfactual / fantasy
+  /\b(?:could\s+have\s+played\s+out|might\s+have\s+been|what\s+if|alternative\s+history|hypothetical)\b/i,
+  // Betting odds
+  /\b(?:odds\s+(?:on|update|for)|betting|bookmakers?|bet\s+on)\b/i,
+  // Pure quizzes / lifestyle
+  /^\s*quiz:/i,
+  /\b(?:lifestyle|fashion|gear\s+guide|gift\s+guide|playlist)\b/i,
+  // Polls
+  /\b(?:poll:|reader\s+poll|vote\s+now)\b/i,
+  // Goodwood Revival, historic racing events not core to F1 season
+  /\b(?:goodwood\s+revival|historic\s+racing|vintage\s+racing|24\s+hours?\s+of\s+(?:le\s+mans|nurburgring|spa|daytona))\b/i,
+];
+
+// Off-topic series we don't want bleeding into F1 news
+const OFFTOPIC_PATTERNS: RegExp[] = [
+  /\b(?:formula\s*e|nascar|indycar|wrc|motogp|wec\b|le\s+mans|dakar)\b/i,
+];
+
+export function isFluffTitle(title: string): boolean {
+  if (!title) return false;
+  if (FLUFF_TITLE_PATTERNS.some((re) => re.test(title))) return true;
+  if (OFFTOPIC_PATTERNS.some((re) => re.test(title))) return true;
+  return false;
 }
 
 export const NEWS_START_DATE = new Date("2026-04-20T00:00:00Z");
